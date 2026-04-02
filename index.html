@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<title>Marmot-game</title>
+
+<style>
+body{
+    margin:0;
+    overflow:hidden;
+    font-family:Arial, sans-serif;
+}
+
+/* 🌤️ CÉU REALISTA */
+.sky{
+    position:fixed;
+    width:100%;
+    height:100%;
+    background:linear-gradient(to top,#87ceeb 0%, #b0e0ff 40%, #e6f7ff 100%);
+    z-index:-5;
+}
+
+/* ☀️ SOL */
+.sun{
+    position:absolute;
+    top:60px;
+    right:120px;
+    width:120px;
+    height:120px;
+    background:radial-gradient(circle,#fff59d,#fbc02d);
+    border-radius:50%;
+    box-shadow:0 0 120px rgba(255,200,0,0.6);
+}
+
+/* ☁️ NUVENS */
+.cloud{
+    position:absolute;
+    width:240px;
+    height:80px;
+    background:rgba(255,255,255,0.9);
+    border-radius:50px;
+    filter:blur(1px);
+    animation:moveClouds 120s linear infinite;
+}
+.cloud::before{
+    content:"";
+    position:absolute;
+    width:120px;
+    height:100px;
+    background:rgba(255,255,255,0.9);
+    border-radius:50%;
+    top:-40px;
+    left:60px;
+}
+@keyframes moveClouds{
+    from{left:-400px;}
+    to{left:120%;}
+}
+
+/* 🌾 CAMPO */
+.ground{
+    position:fixed;
+    bottom:0;
+    width:100%;
+    height:50%;
+    background:
+        linear-gradient(#4caf50,#2e7d32);
+    z-index:-4;
+}
+
+/* HUD */
+#hud{
+    text-align:center;
+    margin-top:15px;
+    font-size:20px;
+    color:white;
+    text-shadow:1px 1px 4px black;
+}
+
+button{
+    padding:8px 15px;
+    border:none;
+    border-radius:6px;
+    background:#795548;
+    color:white;
+    cursor:pointer;
+}
+
+/* GRID */
+#game{
+    width:600px;
+    margin:50px auto;
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:60px;
+}
+
+/* 🕳️ BURACO PROFUNDO */
+.hole{
+    width:170px;
+    height:100px;
+    background:radial-gradient(circle at center,#2b1b0f 0%, #000 80%);
+    border-radius:50%;
+    position:relative;
+    overflow:hidden;
+    box-shadow:inset 0 20px 40px rgba(0,0,0,0.9);
+}
+
+/* 🐹 MARMOTA REAL */
+.mole{
+    position:absolute;
+    bottom:-140px;
+    left:35px;
+    width:100px;
+    height:120px;
+    background:linear-gradient(#8d6e63,#5d4037);
+    border-radius:50px 50px 40px 40px;
+    transition:bottom 0.35s cubic-bezier(.25,.8,.25,1);
+    box-shadow:0 15px 25px rgba(0,0,0,0.6);
+}
+
+/* orelhas */
+.mole::before,
+.mole::after{
+    content:"";
+    position:absolute;
+    width:35px;
+    height:35px;
+    background:#6d4c41;
+    border-radius:50%;
+    top:-15px;
+}
+.mole::before{ left:10px; }
+.mole::after{ right:10px; }
+
+/* olhos */
+.eye{
+    position:absolute;
+    width:10px;
+    height:10px;
+    background:black;
+    border-radius:50%;
+    top:45px;
+}
+.eye.left{ left:30px; }
+.eye.right{ right:30px; }
+
+/* focinho */
+.nose{
+    position:absolute;
+    width:14px;
+    height:10px;
+    background:pink;
+    border-radius:50%;
+    top:65px;
+    left:43px;
+}
+
+.mole.active{
+    bottom:20px;
+}
+
+/* partículas */
+.particle{
+    position:absolute;
+    width:5px;
+    height:5px;
+    background:#5d4037;
+    border-radius:50%;
+    animation:dirt 0.6s forwards;
+}
+@keyframes dirt{
+    to{
+        transform:translateY(-50px);
+        opacity:0;
+    }
+}
+</style>
+</head>
+<body>
+
+<div class="sky"></div>
+<div class="sun"></div>
+<div class="cloud" style="top:100px;"></div>
+<div class="cloud" style="top:180px; animation-duration:160s;"></div>
+<div class="ground"></div>
+
+<div id="hud">
+<button onclick="startGame()">Começar</button>
+<br>
+Pontos: <span id="score">0</span>
+</div>
+
+<div id="game"></div>
+
+<script>
+const game=document.getElementById("game");
+let score=0;
+let interval;
+
+// 🎵 Som ambiente (campo)
+const ambience=new Audio("https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3");
+ambience.loop=true;
+ambience.volume=0.2;
+
+// 🔊 Sons
+const dirtSound=new Audio("https://www.soundjay.com/nature/sounds/dirt-01.mp3");
+const hitSound=new Audio("https://www.soundjay.com/buttons/sounds/button-16.mp3");
+
+// criar buracos
+for(let i=0;i<9;i++){
+    const hole=document.createElement("div");
+    hole.className="hole";
+
+    const mole=document.createElement("div");
+    mole.className="mole";
+
+    const eye1=document.createElement("div");
+    eye1.className="eye left";
+    const eye2=document.createElement("div");
+    eye2.className="eye right";
+    const nose=document.createElement("div");
+    nose.className="nose";
+
+    mole.appendChild(eye1);
+    mole.appendChild(eye2);
+    mole.appendChild(nose);
+
+    hole.appendChild(mole);
+    game.appendChild(hole);
+
+    hole.addEventListener("click",()=>hit(mole,hole));
+}
+
+function spawn(){
+    const moles=document.querySelectorAll(".mole");
+    moles.forEach(m=>m.classList.remove("active"));
+
+    const random=moles[Math.floor(Math.random()*moles.length)];
+    random.classList.add("active");
+
+    createParticles(random.parentElement);
+    dirtSound.play();
+}
+
+function hit(mole,hole){
+    if(!mole.classList.contains("active")) return;
+
+    score++;
+    document.getElementById("score").textContent=score;
+    mole.classList.remove("active");
+    hitSound.play();
+}
+
+function createParticles(hole){
+    for(let i=0;i<8;i++){
+        const p=document.createElement("div");
+        p.className="particle";
+        p.style.left=Math.random()*150+"px";
+        p.style.bottom="0px";
+        hole.appendChild(p);
+        setTimeout(()=>p.remove(),600);
+    }
+}
+
+function startGame(){
+    score=0;
+    document.getElementById("score").textContent=score;
+    ambience.play();
+
+    clearInterval(interval);
+    interval=setInterval(spawn,1200);
+}
+</script>
+
+</body>
+</html>
